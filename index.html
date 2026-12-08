@@ -1,0 +1,2139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BriefReady — Client Request to Scope &amp; Brief Clarity Engine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Segoe UI', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'Consolas', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+    :root {
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html, body {
+      font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      margin: 0;
+      padding: 0;
+      transition: background-color 0.35s var(--ease-spring), color 0.35s var(--ease-spring);
+    }
+
+    /* Abstract Animated Aurora Mesh */
+    .abstract-bg {
+      background:
+        radial-gradient(circle at 12% 18%, rgba(99, 102, 241, 0.24), transparent 40%),
+        radial-gradient(circle at 86% 14%, rgba(6, 182, 212, 0.20), transparent 38%),
+        radial-gradient(circle at 52% 85%, rgba(168, 85, 247, 0.18), transparent 44%),
+        linear-gradient(135deg, #0b1021 0%, #111834 48%, #0c1428 100%);
+      background-attachment: fixed;
+    }
+
+    .abstract-orb {
+      animation: floatOrb 16s ease-in-out infinite alternate;
+    }
+
+    @keyframes floatOrb {
+      0% { transform: translate(0px, 0px) scale(1); }
+      50% { transform: translate(24px, -18px) scale(1.06); }
+      100% { transform: translate(-18px, 16px) scale(0.97); }
+    }
+
+    /* Pop & Hover Motion */
+    .pop-card {
+      transition: transform 0.25s var(--ease-spring), box-shadow 0.25s var(--ease-spring), border-color 0.25s ease;
+    }
+    .pop-card:hover {
+      transform: translateY(-2px) scale(1.006);
+    }
+
+    .pop-btn {
+      transition: transform 0.2s var(--ease-spring), box-shadow 0.2s var(--ease-spring), background-color 0.2s ease;
+    }
+    .pop-btn:hover {
+      transform: translateY(-1px) scale(1.02);
+    }
+    .pop-btn:active {
+      transform: translateY(0px) scale(0.98);
+    }
+
+    .hl-token {
+      transition: background-color 0.18s ease, box-shadow 0.18s ease;
+      display: inline;
+      box-decoration-break: clone;
+      -webkit-box-decoration-break: clone;
+    }
+    .hl-token:hover {
+      box-shadow: 0 2px 10px rgba(59, 130, 246, 0.28);
+    }
+
+    .pulse-ring {
+      animation: pulseGlow 1.4s var(--ease-spring);
+    }
+
+    @keyframes pulseGlow {
+      0% { transform: scale(1.07); box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.65); }
+      65% { transform: scale(1.02); box-shadow: 0 0 0 10px rgba(59, 130, 246, 0); }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(59, 130, 246, 0); }
+    }
+
+    .page-enter {
+      animation: pageFadeIn 0.32s var(--ease-spring);
+    }
+
+    @keyframes pageFadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Subtle scrollbars */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.75); }
+
+    @media print {
+      .no-print { display: none !important; }
+      body, .abstract-bg { background: #ffffff !important; color: #0f172a !important; }
+      .print-only { display: block !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-blue-500/30">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo, useRef } = React;
+
+    // =========================================================================
+    // 1. THEME SYSTEM (Abstract | Light | Dark)
+    // =========================================================================
+    const THEMES = {
+      abstract: {
+        id: 'abstract',
+        label: 'Abstract',
+        shell: 'abstract-bg text-slate-100',
+        nav: 'bg-slate-950/65 backdrop-blur-xl border-b border-white/10 text-white',
+        subBar: 'bg-white/5 backdrop-blur-md border-b border-white/10',
+        card: 'bg-white/[0.07] backdrop-blur-xl border border-white/15 shadow-xl shadow-indigo-950/30',
+        cardInner: 'bg-slate-950/45 border border-white/10',
+        cardSubtle: 'bg-white/[0.04] border border-white/10',
+        tabBar: 'bg-slate-950/40 border-b border-white/10',
+        tabActive: 'bg-white/10 text-cyan-300 border-cyan-400',
+        tabIdle: 'text-slate-300 hover:text-white hover:bg-white/5 border-transparent',
+        heading: 'text-white',
+        text: 'text-slate-200',
+        muted: 'text-slate-400',
+        input: 'bg-slate-950/60 border-white/15 text-slate-100 placeholder-slate-400 focus:border-cyan-400 focus:ring-cyan-400/30',
+        pillIdle: 'bg-white/10 hover:bg-white/15 text-slate-200 border-white/15',
+        pillActive: 'bg-gradient-to-r from-indigo-500 to-cyan-500 text-white border-transparent shadow-md shadow-indigo-500/25',
+        confirmedHl: 'bg-emerald-400/20 text-emerald-100 border-emerald-400 hover:bg-emerald-400/30',
+        unclearHl: 'bg-amber-400/20 text-amber-100 border-amber-400 hover:bg-amber-400/30',
+        badgeConfirmed: 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40',
+        badgeUnclear: 'bg-amber-500/20 text-amber-200 border-amber-400/40',
+        badgeMissing: 'bg-rose-500/20 text-rose-200 border-rose-400/40',
+        footer: 'bg-slate-950/60 backdrop-blur-md border-t border-white/10 text-slate-400',
+        spotlightColor: 'rgba(56, 189, 248, 0.14)',
+      },
+      light: {
+        id: 'light',
+        label: 'Light',
+        shell: 'bg-slate-50 text-slate-900',
+        nav: 'bg-white/90 backdrop-blur-md border-b border-slate-200 text-slate-900',
+        subBar: 'bg-white border-b border-slate-200',
+        card: 'bg-white border border-slate-200 shadow-sm',
+        cardInner: 'bg-slate-50 border border-slate-200',
+        cardSubtle: 'bg-slate-50/80 border border-slate-200/80',
+        tabBar: 'bg-slate-50 border-b border-slate-200',
+        tabActive: 'bg-white text-blue-700 border-blue-600 shadow-sm',
+        tabIdle: 'text-slate-600 hover:text-slate-900 hover:bg-slate-100 border-transparent',
+        heading: 'text-slate-900',
+        text: 'text-slate-700',
+        muted: 'text-slate-500',
+        input: 'bg-white border-slate-300 text-slate-900 placeholder-slate-400 focus:border-blue-500 focus:ring-blue-500/20',
+        pillIdle: 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-200',
+        pillActive: 'bg-slate-900 text-white border-slate-900 shadow-sm',
+        confirmedHl: 'bg-emerald-100 text-emerald-950 border-emerald-500 hover:bg-emerald-200',
+        unclearHl: 'bg-amber-100 text-amber-950 border-amber-500 hover:bg-amber-200',
+        badgeConfirmed: 'bg-emerald-100 text-emerald-800 border-emerald-200',
+        badgeUnclear: 'bg-amber-100 text-amber-800 border-amber-200',
+        badgeMissing: 'bg-rose-100 text-rose-800 border-rose-200',
+        footer: 'bg-white border-t border-slate-200 text-slate-500',
+        spotlightColor: 'rgba(37, 99, 235, 0.06)',
+      },
+      dark: {
+        id: 'dark',
+        label: 'Dark',
+        shell: 'bg-slate-950 text-slate-100',
+        nav: 'bg-slate-900/90 backdrop-blur-md border-b border-slate-800 text-slate-100',
+        subBar: 'bg-slate-900/60 border-b border-slate-800',
+        card: 'bg-slate-900 border border-slate-800 shadow-lg shadow-black/30',
+        cardInner: 'bg-slate-950 border border-slate-800',
+        cardSubtle: 'bg-slate-800/40 border border-slate-800',
+        tabBar: 'bg-slate-950/60 border-b border-slate-800',
+        tabActive: 'bg-slate-900 text-blue-400 border-blue-500',
+        tabIdle: 'text-slate-400 hover:text-slate-100 hover:bg-slate-800/60 border-transparent',
+        heading: 'text-slate-50',
+        text: 'text-slate-300',
+        muted: 'text-slate-400',
+        input: 'bg-slate-950 border-slate-700 text-slate-100 placeholder-slate-500 focus:border-blue-500 focus:ring-blue-500/25',
+        pillIdle: 'bg-slate-800 hover:bg-slate-700 text-slate-300 border-slate-700',
+        pillActive: 'bg-blue-600 text-white border-blue-500 shadow-sm shadow-blue-600/30',
+        confirmedHl: 'bg-emerald-500/20 text-emerald-200 border-emerald-400 hover:bg-emerald-500/30',
+        unclearHl: 'bg-amber-500/20 text-amber-200 border-amber-400 hover:bg-amber-500/30',
+        badgeConfirmed: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        badgeUnclear: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        badgeMissing: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+        footer: 'bg-slate-900 border-t border-slate-800 text-slate-400',
+        spotlightColor: 'rgba(99, 102, 241, 0.12)',
+      },
+    };
+
+    // =========================================================================
+    // 2. SAMPLE SCENARIOS & EXTRACTION LEXICONS
+    // =========================================================================
+    const PRESET_SCENARIOS = [
+      {
+        id: 'brief-example',
+        label: 'Problem Brief Example',
+        tag: 'Very Vague',
+        text: 'Build a modern website quickly',
+      },
+      {
+        id: 'vague-whatsapp',
+        label: 'Vague WhatsApp Message',
+        tag: 'High Risk',
+        text: `Hey! Need a modern website built quickly for my consulting business. It should look clean, simple, and user-friendly on mobile too. Just add the usual pages and make sure it feels fresh and professional. Budget is tight so let's keep it affordable. Can we launch ASAP?`,
+      },
+      {
+        id: 'detailed-agency',
+        label: 'Detailed Agency Email',
+        tag: 'Mostly Clear',
+        text: `Hi team,\n\nWe need a 5-page SaaS marketing website (Home, Features, Pricing, About, Contact) built on Next.js and deployed on Vercel by 20 December 2026. Our budget is ₹75,000 fixed price.\n\nCore requirements:\n- Interactive pricing toggle (monthly/annual) and Stripe checkout link integration\n- Contact form with email notifications\n- Mobile responsive layout following our existing Figma brand kit and color palette\n\nOur internal marketing team will provide all final copy, product screenshots, and logo files by 10 December. We have already purchased the domain. Let us know once the staging link is ready for review.\n\nThanks,\nRohan`,
+      },
+      {
+        id: 'mid-scope-redesign',
+        label: 'Mid-Scope Redesign Request',
+        tag: 'Mixed Clarity',
+        text: `Looking to redesign our existing e-commerce store and build a companion mobile app MVP. We definitely need product filtering, shopping cart, and Razorpay UPI checkout, plus customer login.\n\nWe want a sleek, minimalist design that loads fast and feels intuitive. We have some product photos ready, and we'll figure out the rest of the text later. Hoping to get the store live sometime next month with reasonable pricing. Not sure yet who handles hosting or ongoing maintenance.`,
+      },
+    ];
+
+    const DIMENSIONS = [
+      { id: 'pages', label: 'Pages & Structure', short: 'Pages' },
+      { id: 'features', label: 'Core Features', short: 'Features' },
+      { id: 'design', label: 'Design & UX', short: 'Design' },
+      { id: 'content', label: 'Content & Assets', short: 'Content' },
+      { id: 'timeline', label: 'Timeline & Budget', short: 'Timeline & Budget' },
+      { id: 'dod', label: 'Definition of Done & Tech', short: 'Definition of Done' },
+    ];
+
+    const VAGUE_BUZZWORDS = [
+      { word: 'modern', dim: 'design', reason: '"modern" is subjective — no visual references, brand kit, or layout examples provided.' },
+      { word: 'clean', dim: 'design', reason: '"clean" does not specify spacing, typography, color scheme, or reference sites.' },
+      { word: 'simple', dim: 'features', reason: '"simple" leaves functional depth, page count, and edge-case flows undefined.' },
+      { word: 'sleek', dim: 'design', reason: '"sleek" is aesthetic preference without wireframes or design inspirations.' },
+      { word: 'intuitive', dim: 'design', reason: '"intuitive" has no defined user flows or usability benchmarks.' },
+      { word: 'user-friendly', dim: 'design', reason: '"user-friendly" lacks specific accessibility, mobile, or UX criteria.' },
+      { word: 'fresh', dim: 'design', reason: '"fresh" does not state what should change vs. stay from current branding.' },
+      { word: 'professional', dim: 'design', reason: '"professional" varies widely by industry and lacks tone/reference links.' },
+      { word: 'attractive', dim: 'design', reason: '"attractive" is subjective without approved moodboards or references.' },
+      { word: 'nice', dim: 'design', reason: '"nice" provides zero actionable visual specification.' },
+      { word: 'fast', dim: 'dod', reason: '"fast" can mean delivery speed or page load performance (no target metric).' },
+      { word: 'quickly', dim: 'timeline', reason: '"quickly" specifies no concrete launch date, sprint duration, or milestone.' },
+      { word: 'asap', dim: 'timeline', reason: '"ASAP" is ambiguous — could mean 48 hours, 2 weeks, or this month.' },
+      { word: 'soon', dim: 'timeline', reason: '"soon" gives no calendar deadline or target launch window.' },
+      { word: 'urgent', dim: 'timeline', reason: '"urgent" does not define exact turnaround expectations or rush scope cuts.' },
+      { word: 'urgently', dim: 'timeline', reason: '"urgently" lacks a concrete target date.' },
+      { word: 'sometime next month', dim: 'timeline', reason: '"sometime next month" needs an exact target date for milestone planning.' },
+      { word: 'usual pages', dim: 'pages', reason: '"usual pages" assumes a sitemap without listing exact pages or sections.' },
+      { word: 'some pages', dim: 'pages', reason: '"some pages" does not specify count or page names.' },
+      { word: 'basic features', dim: 'features', reason: '"basic features" leaves interactive requirements open to guesswork.' },
+      { word: 'work well', dim: 'dod', reason: '"work well" lacks testable acceptance criteria or browser/device targets.' },
+      { word: 'affordable', dim: 'timeline', reason: '"affordable" does not state a numeric budget range or pricing model.' },
+      { word: 'tight', dim: 'timeline', reason: '"tight" signals budget/time constraint without an actual figure.' },
+      { word: 'reasonable pricing', dim: 'timeline', reason: '"reasonable pricing" is subjective without a target budget cap.' },
+      { word: 'some product photos', dim: 'content', reason: '"some product photos" leaves total asset count and missing photo source unclear.' },
+      { word: 'later', dim: 'content', reason: 'Deferring copy/content to "later" creates a delivery blocker without a due date.' },
+      { word: 'not sure yet', dim: 'dod', reason: 'Explicit uncertainty — responsibility must be settled before kickoff.' },
+    ];
+
+    const CONFIRMED_RULES = [
+      {
+        dim: 'pages',
+        title: 'Explicit page/screen count',
+        regex: /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|single|multi)[\s-]*(?:page|pages|screen|screens)\b/gi,
+        summary: (m) => `Scope specifies ${m.toLowerCase()}`,
+      },
+      {
+        dim: 'pages',
+        title: 'Named sitemap pages/sections',
+        regex: /\b(?:home|features|pricing|about|contact|services|gallery|team|testimonials|checkout|dashboard|admin panel|blog|faq|portfolio|catalog|login|signup)\b(?:\s*,\s*(?:home|features|pricing|about|contact|services|gallery|team|testimonials|checkout|dashboard|admin panel|blog|faq|portfolio|catalog|login|signup))*/gi,
+        summary: (m) => `Requested page(s)/section(s): ${m}`,
+      },
+      {
+        dim: 'features',
+        title: 'Primary product deliverable',
+        regex: /\b(?:saas\s+marketing\s+website|e-?commerce\s+store|mobile\s+app\s+mvp|mobile\s+app|web\s+app|website|landing\s+page|redesign(?:\s+our\s+existing\s+e-?commerce\s+store)?)\b/gi,
+        summary: (m) => `Deliverable identified: ${m}`,
+      },
+      {
+        dim: 'features',
+        title: 'Explicit functional requirement',
+        regex: /\b(?:interactive\s+pricing\s+toggle(?:\s*\([^)]+\))?|stripe\s+checkout(?:\s+link\s+integration)?|razorpay\s+upi\s+checkout|upi\s+checkout|contact\s+form(?:\s+with\s+email\s+notifications)?|product\s+filtering|shopping\s+cart|customer\s+login|authentication|booking\s+calendar|search\s+bar|newsletter\s+signup|admin\s+dashboard|cms)\b/gi,
+        summary: (m) => `Confirmed feature: ${m}`,
+      },
+      {
+        dim: 'design',
+        title: 'Explicit design system / constraint',
+        regex: /\b(?:existing\s+figma\s+brand\s+kit(?:\s+and\s+color\s+palette)?|figma\s+(?:file|kit|design)|brand\s+guidelines|color\s+palette|minimalist\s+design|mobile\s+responsive(?:\s+layout)?|responsive\s+on\s+mobile|dark\s+mode)\b/gi,
+        summary: (m) => `Design/UX constraint stated: ${m}`,
+      },
+      {
+        dim: 'content',
+        title: 'Content & asset ownership',
+        regex: /\b(?:(?:our\s+(?:internal\s+)?(?:marketing\s+)?team|client|we|i)\s+(?:will\s+)?(?:provide|supply|send|have)\s+(?:all\s+)?(?:final\s+)?(?:copy|text|content|images|photos|assets|logo)[^.!?\n]*|(?:you|agency|developer)\s+(?:will\s+)?(?:write|handle|create)\s+(?:the\s+)?(?:copy|content|text)[^.!?\n]*|copy\s+is\s+ready|logo\s+files)\b/gi,
+        summary: (m) => `Asset responsibility stated: ${m}`,
+      },
+      {
+        dim: 'timeline',
+        title: 'Concrete target date or sprint window',
+        regex: /\b(?:(?:by|before|on)\s+\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?:\s+\d{4})?|(?:by|before|on)\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{4})?|within\s+\d+\s+(?:days?|weeks?|months?)|in\s+\d+\s+(?:days?|weeks?|months?)|by\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday))\b/gi,
+        summary: (m) => `Concrete deadline stated: ${m}`,
+      },
+      {
+        dim: 'timeline',
+        title: 'Explicit budget / pricing',
+        regex: /(?:(?:₹|rs\.?|inr|\$|usd|€|eur)\s*\d[\d,]*(?:\s*(?:k|lakh|fixed\s+price|per\s+hour|hourly))?(?:\s+fixed\s+price)?|\b\d[\d,]*\s*(?:k\s+)?(?:usd|inr|eur|dollars?|rupees?)\b(?:\s+fixed\s+price)?)/gi,
+        summary: (m) => `Budget stated: ${m}`,
+      },
+      {
+        dim: 'dod',
+        title: 'Tech stack / hosting / handoff criteria',
+        regex: /\b(?:built\s+on\s+next\.?js|next\.?js|react|tailwind(?:\s+css)?|wordpress|shopify|deployed\s+on\s+vercel|github\s+pages|vercel|netlify|aws|already\s+purchased\s+the\s+domain|staging\s+link(?:\s+is\s+ready)?\s+for\s+review|source\s+code\s+on\s+github)\b/gi,
+        summary: (m) => `Technical / handoff detail: ${m}`,
+      },
+    ];
+
+    // =========================================================================
+    // 3. EVIDENCE-LOCKED ANALYSIS ENGINE
+    // =========================================================================
+    function findAllRegexMatches(text, regex) {
+      const results = [];
+      const flags = regex.flags.includes('g') ? regex.flags : regex.flags + 'g';
+      const re = new RegExp(regex.source, flags);
+      let match;
+      while ((match = re.exec(text)) !== null) {
+        if (match[0].trim().length === 0) break;
+        results.push({ text: match[0], start: match.index, end: match.index + match[0].length });
+      }
+      return results;
+    }
+
+    function resolveOverlappingSpans(items) {
+      const sorted = [...items].sort((a, b) => {
+        if (a.start !== b.start) return a.start - b.start;
+        if (b.end !== a.end) return b.end - a.end;
+        return a.status === 'unclear' ? -1 : 1;
+      });
+      const kept = [];
+      let lastEnd = -1;
+      for (const item of sorted) {
+        if (item.start >= lastEnd) {
+          kept.push(item);
+          lastEnd = item.end;
+        }
+      }
+      return kept;
+    }
+
+    function analyzeRequest(rawText) {
+      const text = rawText || '';
+      if (!text.trim()) {
+        return {
+          items: [],
+          highlights: [],
+          brief: {},
+          checklist: [],
+          questions: [],
+          clarityScore: 0,
+          counts: { confirmed: 0, unclear: 0, missing: 6 },
+          riskLevel: 'high',
+        };
+      }
+
+      const rawExtracted = [];
+      let idCounter = 1;
+
+      for (const vb of VAGUE_BUZZWORDS) {
+        const escaped = vb.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp(`\\b${escaped}\\b`, 'gi');
+        for (const m of findAllRegexMatches(text, re)) {
+          const exactSlice = text.slice(m.start, m.end);
+          rawExtracted.push({
+            id: `item-${idCounter++}`,
+            status: 'unclear',
+            dim: vb.dim,
+            title: `Vague term: "${exactSlice}"`,
+            summary: vb.reason,
+            quote: exactSlice,
+            start: m.start,
+            end: m.end,
+          });
+        }
+      }
+
+      for (const rule of CONFIRMED_RULES) {
+        for (const m of findAllRegexMatches(text, rule.regex)) {
+          const exactSlice = text.slice(m.start, m.end);
+          const overlapsVague = rawExtracted.some(
+            (u) => u.status === 'unclear' && Math.max(u.start, m.start) < Math.min(u.end, m.end)
+          );
+          if (overlapsVague) continue;
+          rawExtracted.push({
+            id: `item-${idCounter++}`,
+            status: 'confirmed',
+            dim: rule.dim,
+            title: rule.title,
+            summary: rule.summary(exactSlice),
+            quote: exactSlice,
+            start: m.start,
+            end: m.end,
+          });
+        }
+      }
+
+      const highlights = resolveOverlappingSpans(rawExtracted);
+      const highlightIds = new Set(highlights.map((h) => h.id));
+      const cleanExtracted = rawExtracted.filter((it) => highlightIds.has(it.id));
+
+      const missingItems = [];
+      const hasDimConfirmed = (dim) => cleanExtracted.some((i) => i.dim === dim && i.status === 'confirmed');
+
+      const hasExplicitPageCount = cleanExtracted.some(
+        (i) => i.dim === 'pages' && i.status === 'confirmed' && /page|screen|home|about|contact/i.test(i.quote)
+      );
+      if (!hasExplicitPageCount) {
+        missingItems.push({
+          id: `item-${idCounter++}`,
+          status: 'missing',
+          dim: 'pages',
+          title: 'Exact page / screen count & sitemap missing',
+          summary: 'No concrete page count or list of required pages/screens was specified.',
+          quote: null,
+          priority: 'P1',
+          question: 'How many pages or screens are needed, and can you list their names (e.g., Home, About, Pricing, Contact)?',
+        });
+      }
+
+      const hasConcreteFeature = cleanExtracted.some(
+        (i) => i.dim === 'features' && i.status === 'confirmed' && i.title === 'Explicit functional requirement'
+      );
+      if (!hasConcreteFeature) {
+        missingItems.push({
+          id: `item-${idCounter++}`,
+          status: 'missing',
+          dim: 'features',
+          title: 'Core functional features missing',
+          summary: 'The message mentions a build/deliverable but does not specify user actions (forms, login, payments, search, CMS).',
+          quote: null,
+          priority: 'P1',
+          question: 'What specific actions must visitors/users be able to perform (e.g., contact form, user login, payments, booking)?',
+        });
+      }
+
+      if (!hasDimConfirmed('design')) {
+        missingItems.push({
+          id: `item-${idCounter++}`,
+          status: 'missing',
+          dim: 'design',
+          title: 'Visual references & brand assets missing',
+          summary: 'No Figma file, brand guidelines, color scheme, or reference websites were provided.',
+          quote: null,
+          priority: 'P2',
+          question: 'Do you have existing brand colors, a logo, or 2–3 reference websites whose visual style you like?',
+        });
+      }
+
+      if (!hasDimConfirmed('content')) {
+        missingItems.push({
+          id: `item-${idCounter++}`,
+          status: 'missing',
+          dim: 'content',
+          title: 'Content & media ownership undecided',
+          summary: 'It is unclear who is responsible for writing copy, supplying product photos, and providing brand assets.',
+          quote: null,
+          priority: 'P1',
+          question: 'Who will provide the text copy, images, and logo files—and by what date will they be ready?',
+        });
+      }
+
+      const hasDeadline = cleanExtracted.some(
+        (i) => i.dim === 'timeline' && i.status === 'confirmed' && (i.title.includes('deadline') || i.title.includes('date'))
+      );
+      if (!hasDeadline) {
+        missingItems.push({
+          id: `item-${idCounter++}`,
+          status: 'missing',
+          dim: 'timeline',
+          title: 'Target launch deadline missing',
+          summary: 'No specific calendar launch date or milestone review window is stated.',
+          quote: null,
+          priority: 'P1',
+          question: 'What exact target date are you aiming to launch by, and are there any hard event deadlines?',
+        });
+      }
+
+      const hasBudget = cleanExtracted.some(
+        (i) => i.dim === 'timeline' && i.status === 'confirmed' && i.title.includes('budget')
+      );
+      if (!hasBudget) {
+        missingItems.push({
+          id: `item-${idCounter++}`,
+          status: 'missing',
+          dim: 'timeline',
+          title: 'Budget range & pricing model missing',
+          summary: 'No budget figure, currency, or fixed/hourly preference was shared.',
+          quote: null,
+          priority: 'P2',
+          question: 'What budget range have you allocated for this project so we can recommend the right scope?',
+        });
+      }
+
+      const hasHostingOrDod = cleanExtracted.some((i) => i.dim === 'dod' && i.status === 'confirmed');
+      const hasExplicitSignoff = /\b(?:acceptance|definition of done|sign-?off|testing criteria|browser support|post-launch support)\b/i.test(text);
+      if (!hasHostingOrDod || !hasExplicitSignoff) {
+        missingItems.push({
+          id: `item-${idCounter++}`,
+          status: 'missing',
+          dim: 'dod',
+          title: hasHostingOrDod ? 'Acceptance & post-launch support criteria missing' : 'Hosting, domain & definition of done missing',
+          summary: hasHostingOrDod
+            ? 'Deployment target is noted, but formal sign-off criteria, browser targets, and post-launch support terms are unsettled.'
+            : 'No domain/hosting ownership, testing expectations, or final sign-off criteria are defined.',
+          quote: null,
+          priority: 'P3',
+          question: hasHostingOrDod
+            ? 'What defines final sign-off for you (e.g., mobile/browser checks, Lighthouse score, post-launch support window)?'
+            : 'Do you already own a domain and hosting account, and what defines final project completion/sign-off?',
+        });
+      }
+
+      const allItems = [...cleanExtracted, ...missingItems];
+
+      const joinQuotes = (dim, filterFn) => {
+        const matched = cleanExtracted.filter(
+          (i) => i.dim === dim && i.status === 'confirmed' && (!filterFn || filterFn(i))
+        );
+        if (matched.length === 0) return null;
+        return {
+          value: matched.map((m) => m.quote).join('; '),
+          quotes: matched.map((m) => m.quote),
+        };
+      };
+
+      const deliverableMatch = joinQuotes('features', (i) => i.title === 'Primary product deliverable');
+      const pagesMatch = joinQuotes('pages');
+      const featuresMatch = joinQuotes('features', (i) => i.title === 'Explicit functional requirement');
+      const designMatch = joinQuotes('design');
+      const contentMatch = joinQuotes('content');
+      const deadlineMatch = joinQuotes('timeline', (i) => i.title.includes('date'));
+      const budgetMatch = joinQuotes('timeline', (i) => i.title.includes('budget'));
+      const dodMatch = joinQuotes('dod');
+
+      const brief = {
+        deliverable: { label: 'Deliverable Type', value: deliverableMatch ? deliverableMatch.value : 'To be confirmed', confirmed: Boolean(deliverableMatch), quotes: deliverableMatch ? deliverableMatch.quotes : [] },
+        pages: { label: 'Pages & Sitemap', value: pagesMatch ? pagesMatch.value : 'To be confirmed', confirmed: Boolean(pagesMatch), quotes: pagesMatch ? pagesMatch.quotes : [] },
+        features: { label: 'Confirmed Features', value: featuresMatch ? featuresMatch.value : 'To be confirmed', confirmed: Boolean(featuresMatch), quotes: featuresMatch ? featuresMatch.quotes : [] },
+        design: { label: 'Design & UX Direction', value: designMatch ? designMatch.value : 'To be confirmed', confirmed: Boolean(designMatch), quotes: designMatch ? designMatch.quotes : [] },
+        content: { label: 'Content & Assets Ownership', value: contentMatch ? contentMatch.value : 'To be confirmed', confirmed: Boolean(contentMatch), quotes: contentMatch ? contentMatch.quotes : [] },
+        deadline: { label: 'Target Deadline', value: deadlineMatch ? deadlineMatch.value : 'To be confirmed', confirmed: Boolean(deadlineMatch), quotes: deadlineMatch ? deadlineMatch.quotes : [] },
+        budget: { label: 'Budget & Commercials', value: budgetMatch ? budgetMatch.value : 'To be confirmed', confirmed: Boolean(budgetMatch), quotes: budgetMatch ? budgetMatch.quotes : [] },
+        dod: { label: 'Hosting & Definition of Done', value: dodMatch ? dodMatch.value : 'To be confirmed', confirmed: Boolean(dodMatch), quotes: dodMatch ? dodMatch.quotes : [] },
+      };
+
+      const checklist = [];
+      let chkId = 1;
+      for (const item of cleanExtracted.filter((i) => i.status === 'confirmed')) {
+        checklist.push({ id: `chk-${chkId++}`, text: item.summary, quote: item.quote, category: 'confirmed', checked: false, blocker: null });
+      }
+      for (const miss of missingItems) {
+        checklist.push({
+          id: `chk-${chkId++}`,
+          text: `Confirm: ${miss.title.replace(' missing', '').replace(' undecided', '')}`,
+          quote: null,
+          category: 'blocked',
+          checked: false,
+          blocker: miss.summary,
+        });
+      }
+
+      const questions = [];
+      let qId = 1;
+      const unclearByDim = new Map();
+      for (const unc of cleanExtracted.filter((i) => i.status === 'unclear')) {
+        if (!unclearByDim.has(unc.dim)) unclearByDim.set(unc.dim, []);
+        unclearByDim.get(unc.dim).push(unc.quote);
+      }
+      const consumedUnclearDims = new Set();
+
+      for (const miss of missingItems) {
+        const dimQuotes = unclearByDim.get(miss.dim);
+        let qText = miss.question;
+        let sourceRef = miss.title;
+        if (dimQuotes && dimQuotes.length > 0 && !consumedUnclearDims.has(miss.dim)) {
+          const quotedList = [...new Set(dimQuotes)].slice(0, 3).map((q) => `"${q}"`).join(', ');
+          qText = `You mentioned ${quotedList} — ${qText.charAt(0).toLowerCase()}${qText.slice(1)}`;
+          sourceRef = `${miss.title} + unclear: ${quotedList}`;
+          consumedUnclearDims.add(miss.dim);
+        }
+        questions.push({ id: `q-${qId++}`, priority: miss.priority || 'P2', dim: miss.dim, text: qText, sourceRef, included: true });
+      }
+
+      for (const [dim, quotes] of unclearByDim.entries()) {
+        if (consumedUnclearDims.has(dim)) continue;
+        const quotedList = [...new Set(quotes)].slice(0, 3).map((q) => `"${q}"`).join(', ');
+        const dimLabel = DIMENSIONS.find((d) => d.id === dim)?.label || dim;
+        questions.push({
+          id: `q-${qId++}`,
+          priority: dim === 'timeline' || dim === 'pages' || dim === 'features' ? 'P1' : 'P2',
+          dim,
+          text: `You mentioned ${quotedList} — could you share concrete details or examples for ${dimLabel.toLowerCase()}?`,
+          sourceRef: `Clarify unclear phrase(s): ${quotedList}`,
+          included: true,
+        });
+      }
+
+      const priorityRank = { P1: 1, P2: 2, P3: 3 };
+      questions.sort((a, b) => priorityRank[a.priority] - priorityRank[b.priority]);
+
+      const checks = [Boolean(pagesMatch), Boolean(featuresMatch), Boolean(designMatch), Boolean(contentMatch), Boolean(deadlineMatch), Boolean(budgetMatch), Boolean(dodMatch)];
+      const confirmedSlots = checks.filter(Boolean).length;
+      const baseScore = Math.round((confirmedSlots / checks.length) * 85);
+      const deliverableBonus = deliverableMatch ? 10 : 0;
+      const vaguePenalty = Math.min(25, cleanExtracted.filter((i) => i.status === 'unclear').length * 4);
+      const clarityScore = Math.max(5, Math.min(100, baseScore + deliverableBonus - vaguePenalty + (confirmedSlots === 7 ? 5 : 0)));
+
+      const counts = {
+        confirmed: cleanExtracted.filter((i) => i.status === 'confirmed').length,
+        unclear: cleanExtracted.filter((i) => i.status === 'unclear').length,
+        missing: missingItems.length,
+      };
+
+      const riskLevel = clarityScore >= 70 ? 'low' : clarityScore >= 40 ? 'medium' : 'high';
+      return { items: allItems, highlights, brief, checklist, questions, clarityScore, counts, riskLevel };
+    }
+
+    // =========================================================================
+    // 4. COOL CUSTOM BRAND LOGO & ICONS
+    // =========================================================================
+    const BrandLogo = () => (
+      <svg className="w-10 h-10 flex-shrink-0 drop-shadow-md" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="BriefReady Logo">
+        <defs>
+          <linearGradient id="brLogoGrad" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#6366F1" />
+            <stop offset="55%" stopColor="#3B82F6" />
+            <stop offset="100%" stopColor="#06B6D4" />
+          </linearGradient>
+          <linearGradient id="brAccentGrad" x1="16" y1="18" x2="36" y2="36" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#34D399" />
+            <stop offset="100%" stopColor="#22D3EE" />
+          </linearGradient>
+        </defs>
+        <rect x="3" y="3" width="42" height="42" rx="12" fill="url(#brLogoGrad)" />
+        <rect x="4" y="4" width="40" height="40" rx="11" stroke="rgba(255,255,255,0.28)" strokeWidth="1.2" />
+        {/* Document outline */}
+        <path d="M15 13.5C15 12.12 16.12 11 17.5 11H26.5L33 17.5V34.5C33 35.88 31.88 37 30.5 37H17.5C16.12 37 15 35.88 15 34.5V13.5Z" fill="rgba(15,23,42,0.28)" stroke="white" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M26 11V18H33" stroke="white" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        {/* Quote / Evidence Lines */}
+        <path d="M19.5 21.5H28.5" stroke="rgba(255,255,255,0.85)" strokeWidth="1.8" strokeLinecap="round" />
+        <path d="M19.5 25.5H24.5" stroke="rgba(255,255,255,0.65)" strokeWidth="1.8" strokeLinecap="round" />
+        {/* Verified Lock Check Badge */}
+        <circle cx="31.5" cy="31.5" r="7.5" fill="#0F172A" stroke="url(#brAccentGrad)" strokeWidth="1.8" />
+        <path d="M28.2 31.6L30.5 33.9L34.9 29.3" stroke="#34D399" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+
+    const Icon = ({ name, className = 'w-4 h-4' }) => {
+      const paths = {
+        check: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />,
+        alert: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />,
+        xcircle: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z" />,
+        copy: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />,
+        download: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />,
+        mail: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />,
+        send: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8" />,
+        sparkles: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />,
+        plus: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />,
+        trash: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />,
+        printer: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />,
+        reset: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />,
+        sun: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />,
+        moon: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />,
+        layers: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" />,
+        external: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />,
+        shield: <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />,
+      };
+      return (
+        <svg className={className} fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+          {paths[name]}
+        </svg>
+      );
+    };
+
+    // =========================================================================
+    // 5. MAIN APPLICATION
+    // =========================================================================
+    const STORAGE_KEY = 'briefready_quantumx_v3';
+
+    function App() {
+      const [themeKey, setThemeKey] = useState(() => {
+        try {
+          return localStorage.getItem('briefready_theme') || 'abstract';
+        } catch (e) { return 'abstract'; }
+      });
+      const t = THEMES[themeKey] || THEMES.abstract;
+
+      const [activePage, setActivePage] = useState('workspace'); // workspace | compose | about
+      const spotlightRef = useRef(null);
+
+      const [rawText, setRawText] = useState(() => {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) return JSON.parse(saved).rawText || PRESET_SCENARIOS[1].text;
+        } catch (e) {}
+        return PRESET_SCENARIOS[1].text;
+      });
+
+      const [activeTab, setActiveTab] = useState('audit');
+      const [auditFilter, setAuditFilter] = useState('all');
+      const [dimFilter, setDimFilter] = useState('all');
+      const [messageTone, setMessageTone] = useState('whatsapp');
+      const [showEditRaw, setShowEditRaw] = useState(false);
+      const [activeItemId, setActiveItemId] = useState(null);
+      const [hoverHl, setHoverHl] = useState(null);
+      const [toast, setToast] = useState(null);
+
+      // Email & WhatsApp Composer + Download Modal State
+      const [composeChannel, setComposeChannel] = useState('email'); // email | whatsapp
+      const [replyMode, setReplyMode] = useState('auto'); // auto | confirm | clarify
+      const [clientEmail, setClientEmail] = useState('');
+      const [clientPhone, setClientPhone] = useState('');
+      const [emailSubject, setEmailSubject] = useState('Quick Scope Clarifications Before Project Kickoff');
+      const [showDownloadModal, setShowDownloadModal] = useState(false);
+
+      const analysis = useMemo(() => analyzeRequest(rawText), [rawText]);
+
+      const [editedBrief, setEditedBrief] = useState(() => {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved && JSON.parse(saved).editedBrief) return JSON.parse(saved).editedBrief;
+        } catch (e) {}
+        return analyzeRequest(PRESET_SCENARIOS[1].text).brief;
+      });
+
+      const [checklist, setChecklist] = useState(() => {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved && JSON.parse(saved).checklist) return JSON.parse(saved).checklist;
+        } catch (e) {}
+        return analyzeRequest(PRESET_SCENARIOS[1].text).checklist;
+      });
+
+      const [questions, setQuestions] = useState(() => {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved && JSON.parse(saved).questions) return JSON.parse(saved).questions;
+        } catch (e) {}
+        return analyzeRequest(PRESET_SCENARIOS[1].text).questions;
+      });
+
+      const [newTaskText, setNewTaskText] = useState('');
+      const [newTaskCategory, setNewTaskCategory] = useState('confirmed');
+      const [newQuestionText, setNewQuestionText] = useState('');
+      const [newQuestionPriority, setNewQuestionPriority] = useState('P1');
+
+      const highlightRefs = useRef({});
+      const cardRefs = useRef({});
+
+      useEffect(() => {
+        try { localStorage.setItem('briefready_theme', themeKey); } catch (e) {}
+      }, [themeKey]);
+
+      useEffect(() => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ rawText, editedBrief, checklist, questions }));
+        } catch (e) {}
+      }, [rawText, editedBrief, checklist, questions]);
+
+      const triggerToast = (msg) => {
+        setToast(msg);
+        setTimeout(() => setToast(null), 2600);
+      };
+
+      const applyTextAnalysis = (nextText, notify = true) => {
+        setRawText(nextText);
+        const res = analyzeRequest(nextText);
+        setEditedBrief(res.brief);
+        setChecklist(res.checklist);
+        setQuestions(res.questions);
+        setActiveItemId(null);
+        setHoverHl(null);
+        setEmailSubject(
+          res.clarityScore >= 70
+            ? 'Project Scope Confirmed — Starting Work Soon'
+            : 'Quick Scope Clarifications Before Project Kickoff'
+        );
+        if (notify) triggerToast('Scope analysis updated from pasted request.');
+      };
+
+      const handleClearAll = () => {
+        setRawText('');
+        const empty = analyzeRequest('');
+        setEditedBrief(empty.brief);
+        setChecklist(empty.checklist);
+        setQuestions(empty.questions);
+        localStorage.removeItem(STORAGE_KEY);
+        setShowEditRaw(true);
+        triggerToast('Workspace cleared. Paste a new request.');
+      };
+
+      const focusItem = (itemId) => {
+        setActivePage('workspace');
+        setActiveItemId(itemId);
+        setActiveTab('audit');
+        setAuditFilter('all');
+        setDimFilter('all');
+        setTimeout(() => {
+          const cardEl = cardRefs.current[itemId];
+          if (cardEl) cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          const hlEl = highlightRefs.current[itemId];
+          if (hlEl) hlEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 70);
+      };
+
+      const updateBriefField = (key, newValue) => {
+        setEditedBrief((prev) => {
+          const field = prev[key];
+          const isTbc = !newValue.trim() || newValue.trim().toLowerCase() === 'to be confirmed';
+          return {
+            ...prev,
+            [key]: { ...field, value: newValue, confirmed: !isTbc, manuallyEdited: true },
+          };
+        });
+      };
+
+      const resolveMissingInBrief = (item) => {
+        const keyMap = {
+          pages: 'pages',
+          features: 'features',
+          design: 'design',
+          content: 'content',
+          timeline: item.title.toLowerCase().includes('budget') ? 'budget' : 'deadline',
+          dod: 'dod',
+        };
+        const targetKey = keyMap[item.dim] || 'dod';
+        setActiveTab('brief');
+        triggerToast(`Opened "${editedBrief[targetKey]?.label || targetKey}" to enter client answer.`);
+      };
+
+      const buildMarkdownBrief = () => {
+        const lines = [
+          `# Project Scope Brief — BriefReady Audit`,
+          `**Scope Clarity Score:** ${analysis.clarityScore}% (${analysis.counts.confirmed} Confirmed, ${analysis.counts.unclear} Unclear, ${analysis.counts.missing} Missing)`,
+          ``,
+          `## 1. Original Client Request`,
+          `> ${rawText.split('\n').join('\n> ')}`,
+          ``,
+          `## 2. Scope Brief (Evidence-Locked)`,
+        ];
+        Object.values(editedBrief).forEach((f) => {
+          const statusNote = f.confirmed
+            ? f.quotes?.length
+              ? ` *(Cited: "${f.quotes.join('", "')}")*`
+              : ` *(Confirmed by user)*`
+            : ` **[Unresolved]**`;
+          lines.push(`- **${f.label}:** ${f.value || 'To be confirmed'}${statusNote}`);
+        });
+        lines.push('', '## 3. Deliverables & Action Checklist');
+        const confTasks = checklist.filter((c) => c.category === 'confirmed');
+        const blockedTasks = checklist.filter((c) => c.category === 'blocked');
+        if (confTasks.length) {
+          lines.push('### Confirmed Deliverables');
+          confTasks.forEach((c) => lines.push(`- [${c.checked ? 'x' : ' '}] ${c.text}${c.quote ? ` ("${c.quote}")` : ''}`));
+        }
+        if (blockedTasks.length) {
+          lines.push('### Blocked / Pending Client Confirmation');
+          blockedTasks.forEach((c) => lines.push(`- [${c.checked ? 'x' : ' '}] ${c.text}`));
+        }
+        const activeQs = questions.filter((q) => q.included);
+        if (activeQs.length) {
+          lines.push('', '## 4. Prioritized Client Questions');
+          activeQs.forEach((q, idx) => lines.push(`${idx + 1}. **[${q.priority}]** ${q.text}`));
+        }
+        return lines.join('\n');
+      };
+
+      const selectedQuestions = questions.filter((q) => q.included);
+      const useConfirmationReply =
+        replyMode === 'confirm' ||
+        (replyMode === 'auto' && (analysis.clarityScore >= 70 || selectedQuestions.length === 0));
+
+      const buildClientReply = (channelOverride = null) => {
+        const channel = channelOverride || messageTone;
+        const confirmedSummary = Object.values(editedBrief)
+          .filter((f) => f.confirmed)
+          .map((f) => `- ${f.label}: ${f.value}`)
+          .join('\n');
+
+        if (useConfirmationReply) {
+          if (channel === 'whatsapp') {
+            const confPart = confirmedSummary ? `\n\n*Confirmed Details:*\n${confirmedSummary}` : '';
+            return `Hi! Thanks for sharing all the project details. We have noticed and got all the information we need to proceed!${confPart}\n\nWe are kicking off the work now and will contact you soon with progress updates and complete the work smoothly.`;
+          }
+          const confBlock = confirmedSummary ? `\nSummary of confirmed requirements:\n${confirmedSummary}\n` : '';
+          return `Hi,\n\nThank you for sharing your project details! We have reviewed your request and got all the information we need to get started.${confBlock}\nOur team is starting work on the project now. We will contact you soon with milestone updates and a preview link as we complete the work.\n\nBest regards,\nTeam QUANTUMx`;
+        }
+
+        if (selectedQuestions.length === 0) {
+          return 'No client questions selected. Enable at least one question or switch Reply Type to "Confirmation Message".';
+        }
+        if (channel === 'whatsapp') {
+          return `Hi! Thanks for sharing your project idea. Before we finalize the scope and timeline, could you quickly clarify ${selectedQuestions.length} point${selectedQuestions.length > 1 ? 's' : ''}?\n\n${selectedQuestions.map((q, i) => `${i + 1}. ${q.text}`).join('\n')}\n\nOnce confirmed, we'll start right away and keep you updated!`;
+        }
+        const confBlock = confirmedSummary ? `\nWhat we have confirmed so far:\n${confirmedSummary}\n` : '';
+        return `Hi,\n\nThank you for reaching out with your project request.${confBlock}\nTo make sure our scope, timeline, and deliverables match your exact expectations, could you please confirm the following points?\n\n${selectedQuestions.map((q, i) => `${i + 1}. [${q.priority}] ${q.text}`).join('\n')}\n\nOnce we have these details, we will contact you soon and complete the work on schedule.\n\nBest regards,\nTeam QUANTUMx`;
+      };
+
+      // Direct Email & Messaging Redirect URLs
+      const getMailtoUrl = () => {
+        const to = encodeURIComponent(clientEmail.trim());
+        const subj = encodeURIComponent(emailSubject.trim() || (useConfirmationReply ? 'Project Scope Confirmed — Starting Work Soon' : 'Quick Scope Clarifications'));
+        const body = encodeURIComponent(buildClientReply('email'));
+        return `mailto:${to}?subject=${subj}&body=${body}`;
+      };
+
+      const getGmailUrl = () => {
+        const to = encodeURIComponent(clientEmail.trim());
+        const subj = encodeURIComponent(emailSubject.trim() || (useConfirmationReply ? 'Project Scope Confirmed — Starting Work Soon' : 'Quick Scope Clarifications'));
+        const body = encodeURIComponent(buildClientReply('email'));
+        return `https://mail.google.com/mail/?view=cm&fs=1&to=${to}&su=${subj}&body=${body}`;
+      };
+
+      const getWhatsAppUrl = () => {
+        const cleanPhone = clientPhone.replace(/[^\d]/g, '');
+        const text = encodeURIComponent(buildClientReply('whatsapp'));
+        return cleanPhone ? `https://wa.me/${cleanPhone}?text=${text}` : `https://wa.me/?text=${text}`;
+      };
+
+      const copyToClipboard = async (content, label) => {
+        try {
+          await navigator.clipboard.writeText(content);
+        } catch (err) {
+          const ta = document.createElement('textarea');
+          ta.value = content;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+        }
+        triggerToast(`${label} copied to clipboard!`);
+      };
+
+      const downloadFile = (content, filename, mime) => {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        triggerToast(`Downloaded ${filename}`);
+      };
+
+      const renderHighlightedText = () => {
+        if (!rawText) {
+          return <span className={`${t.muted} italic`}>No project request pasted yet. Click "Paste / Edit Request" or pick a scenario above.</span>;
+        }
+        const nodes = [];
+        let cursor = 0;
+        analysis.highlights.forEach((hl) => {
+          if (hl.start > cursor) {
+            nodes.push(<span key={`txt-${cursor}`}>{rawText.slice(cursor, hl.start)}</span>);
+          }
+          const isConfirmed = hl.status === 'confirmed';
+          const isActive = activeItemId === hl.id;
+          nodes.push(
+            <button
+              key={hl.id}
+              type="button"
+              ref={(el) => (highlightRefs.current[hl.id] = el)}
+              onClick={() => focusItem(hl.id)}
+              onMouseEnter={() => setHoverHl(hl)}
+              onMouseLeave={() => setHoverHl(null)}
+              className={`hl-token text-left rounded px-1 py-0.5 cursor-pointer border-b-2 ${
+                isConfirmed ? t.confirmedHl : t.unclearHl
+              } ${isActive ? 'ring-2 ring-blue-500 ring-offset-1 pulse-ring' : ''}`}
+            >
+              {rawText.slice(hl.start, hl.end)}
+            </button>
+          );
+          cursor = hl.end;
+        });
+        if (cursor < rawText.length) {
+          nodes.push(<span key="txt-end">{rawText.slice(cursor)}</span>);
+        }
+        return nodes;
+      };
+
+      const filteredAuditItems = analysis.items.filter((it) => {
+        if (auditFilter !== 'all' && it.status !== auditFilter) return false;
+        if (dimFilter !== 'all' && it.dim !== dimFilter) return false;
+        return true;
+      });
+
+      const scoreStroke =
+        analysis.clarityScore >= 70
+          ? 'stroke-emerald-500'
+          : analysis.clarityScore >= 40
+          ? 'stroke-amber-500'
+          : 'stroke-rose-500';
+
+      const handleMouseMove = (e) => {
+        if (spotlightRef.current) {
+          spotlightRef.current.style.background = `radial-gradient(620px circle at ${e.clientX}px ${e.clientY}px, ${t.spotlightColor}, transparent 60%)`;
+        }
+      };
+
+      const activeBadgeInfo = hoverHl || analysis.items.find((i) => i.id === activeItemId && i.quote);
+
+      return (
+        <div
+          onMouseMove={handleMouseMove}
+          className={`min-h-screen flex flex-col relative overflow-x-hidden ${t.shell}`}
+        >
+          {/* Ambient Mouse-Tracking Spotlight (DOM Ref — Zero React Re-renders) */}
+          <div
+            ref={spotlightRef}
+            className="no-print pointer-events-none fixed inset-0 z-0 transition-opacity duration-300"
+          />
+
+          {/* Abstract Floating Orbs (Abstract Theme Only) */}
+          {themeKey === 'abstract' && (
+            <div className="no-print pointer-events-none fixed inset-0 z-0 overflow-hidden">
+              <div className="abstract-orb absolute -top-24 -left-20 w-80 h-80 rounded-full bg-indigo-500/20 blur-3xl"></div>
+              <div className="abstract-orb absolute top-1/3 -right-24 w-96 h-96 rounded-full bg-cyan-500/15 blur-3xl" style={{ animationDelay: '-5s' }}></div>
+              <div className="abstract-orb absolute -bottom-24 left-1/3 w-80 h-80 rounded-full bg-purple-500/15 blur-3xl" style={{ animationDelay: '-10s' }}></div>
+            </div>
+          )}
+
+          {/* TOP NAVBAR */}
+          <header className={`no-print sticky top-0 z-30 ${t.nav}`}>
+            <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+              {/* Brand Logo */}
+              <button
+                type="button"
+                onClick={() => setActivePage('workspace')}
+                className="flex items-center gap-3 text-left cursor-pointer group"
+              >
+                <div className="transition-transform duration-300 group-hover:scale-105 group-hover:rotate-1">
+                  <BrandLogo />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="font-extrabold text-lg tracking-tight">BriefReady</span>
+                    <span className="hidden sm:inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-gradient-to-r from-indigo-500/25 to-cyan-500/25 text-cyan-400 border border-cyan-400/30">
+                      Clarity Engine
+                    </span>
+                  </div>
+                  <p className={`text-[11px] hidden md:block ${t.muted}`}>
+                    Evidence-Locked Scope Brief &amp; Client Question Studio
+                  </p>
+                </div>
+              </button>
+
+              {/* Multi-Page Navigation Pills */}
+              <nav className={`flex items-center gap-1 p-1 rounded-xl border ${themeKey === 'light' ? 'bg-slate-100 border-slate-200' : 'bg-white/5 border-white/10'}`}>
+                {[
+                  { id: 'workspace', label: 'Scope Workspace', icon: 'sparkles' },
+                  { id: 'compose', label: 'WhatsApp, Email & Export', icon: 'mail' },
+                  { id: 'about', label: 'How It Works & Team', icon: 'shield' },
+                ].map((pg) => {
+                  const active = activePage === pg.id;
+                  return (
+                    <button
+                      key={pg.id}
+                      type="button"
+                      onClick={() => setActivePage(pg.id)}
+                      className={`pop-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${
+                        active ? t.pillActive : `${t.muted} hover:opacity-100`
+                      }`}
+                    >
+                      <Icon name={pg.icon} className="w-3.5 h-3.5" />
+                      <span>{pg.label}</span>
+                    </button>
+                  );
+                })}
+              </nav>
+
+              {/* Theme Switcher + Quick Mail CTA */}
+              <div className="flex items-center gap-2">
+                <div className={`inline-flex items-center p-1 rounded-xl border ${themeKey === 'light' ? 'bg-slate-100 border-slate-200' : 'bg-white/5 border-white/10'}`} title="Switch Theme">
+                  {[
+                    { id: 'abstract', label: 'Abstract', icon: 'layers' },
+                    { id: 'light', label: 'Light', icon: 'sun' },
+                    { id: 'dark', label: 'Dark', icon: 'moon' },
+                  ].map((th) => {
+                    const active = themeKey === th.id;
+                    return (
+                      <button
+                        key={th.id}
+                        type="button"
+                        onClick={() => setThemeKey(th.id)}
+                        className={`pop-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                          active ? t.pillActive : t.muted
+                        }`}
+                      >
+                        <Icon name={th.icon} className="w-3.5 h-3.5" />
+                        <span className="hidden xl:inline">{th.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <a
+                  href={getMailtoUrl()}
+                  className="pop-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white shadow-md shadow-blue-600/25"
+                  title="Directly open your email app with questions pre-filled"
+                >
+                  <Icon name="send" className="w-3.5 h-3.5" />
+                  <span className="hidden sm:inline">Compose Email</span>
+                </a>
+              </div>
+            </div>
+          </header>
+
+          {/* =============================================================== */}
+          {/* PAGE 1: WORKSPACE (Core Live Split-Pane Studio)                  */}
+          {/* =============================================================== */}
+          {activePage === 'workspace' && (
+            <div className="relative z-10 flex-1 flex flex-col page-enter">
+              {/* Scenarios & Scope Clarity Strip */}
+              <div className={`no-print ${t.subBar}`}>
+                <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className={`text-[11px] font-bold uppercase tracking-wider mr-1 ${t.muted}`}>
+                      1-Click Scenarios:
+                    </span>
+                    {PRESET_SCENARIOS.map((sc) => {
+                      const active = rawText.trim() === sc.text.trim();
+                      return (
+                        <button
+                          key={sc.id}
+                          type="button"
+                          onClick={() => {
+                            setShowEditRaw(false);
+                            applyTextAnalysis(sc.text);
+                          }}
+                          className={`pop-btn inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-medium border cursor-pointer ${
+                            active ? t.pillActive : t.pillIdle
+                          }`}
+                        >
+                          <span>{sc.label}</span>
+                          <span className={`text-[10px] px-1.5 py-0.2 rounded font-semibold ${active ? 'bg-black/25 text-white' : 'bg-black/10 opacity-80'}`}>
+                            {sc.tag}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Scope Clarity Gauge & Risk Banner */}
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className={`pop-card flex items-center gap-2.5 rounded-xl px-3 py-1.5 ${t.cardInner}`}>
+                      <div className="relative w-9 h-9 flex items-center justify-center">
+                        <svg className="w-9 h-9 -rotate-90" viewBox="0 0 36 36">
+                          <circle cx="18" cy="18" r="15" fill="none" stroke="rgba(148,163,184,0.25)" strokeWidth="3.5" />
+                          <circle
+                            cx="18"
+                            cy="18"
+                            r="15"
+                            fill="none"
+                            className={`${scoreStroke} transition-all duration-500`}
+                            strokeWidth="3.5"
+                            strokeDasharray={`${(analysis.clarityScore / 100) * 94.2} 94.2`}
+                            strokeLinecap="round"
+                          />
+                        </svg>
+                        <span className={`absolute text-[10px] font-extrabold ${t.heading}`}>{analysis.clarityScore}%</span>
+                      </div>
+                      <div>
+                        <div className={`text-[11px] font-bold leading-tight ${t.heading}`}>Scope Clarity Score</div>
+                        <div className={`text-[11px] flex items-center gap-1.5 ${t.muted}`}>
+                          <span className="text-emerald-500 font-semibold">{analysis.counts.confirmed} Confirmed</span>
+                          <span>&bull;</span>
+                          <span className="text-amber-500 font-semibold">{analysis.counts.unclear} Unclear</span>
+                          <span>&bull;</span>
+                          <span className="text-rose-500 font-semibold">{analysis.counts.missing} Missing</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div
+                      className={`pop-card flex items-center gap-2 px-3 py-2 rounded-xl border text-xs font-semibold ${
+                        analysis.riskLevel === 'high'
+                          ? t.badgeMissing
+                          : analysis.riskLevel === 'medium'
+                          ? t.badgeUnclear
+                          : t.badgeConfirmed
+                      }`}
+                    >
+                      <Icon name={analysis.riskLevel === 'low' ? 'check' : 'alert'} className="w-4 h-4 flex-shrink-0" />
+                      <span>
+                        {analysis.riskLevel === 'low'
+                          ? 'Strong Clarity: Core scope grounded'
+                          : `${analysis.riskLevel === 'high' ? 'High Scope Creep Risk:' : 'Moderate Scope Risk:'} ${analysis.counts.missing} missing & ${analysis.counts.unclear} vague`}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Split-Pane Grid */}
+              <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+                {/* LEFT PANEL */}
+                <section className={`no-print lg:col-span-5 flex flex-col rounded-2xl overflow-hidden h-fit lg:sticky lg:top-20 ${t.card}`}>
+                  <div className={`px-4 py-3 flex items-center justify-between gap-2 ${t.tabBar}`}>
+                    <div>
+                      <h2 className={`text-sm font-bold ${t.heading}`}>Original Client Request</h2>
+                      <p className={`text-[11px] ${t.muted}`}>Hover or click any highlighted phrase to trace it.</p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setShowEditRaw((v) => !v)}
+                        className={`pop-btn px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer ${
+                          showEditRaw ? t.pillActive : t.pillIdle
+                        }`}
+                      >
+                        {showEditRaw ? 'View Highlights' : 'Paste / Edit'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleClearAll}
+                        title="Clear workspace"
+                        className={`pop-btn p-1.5 rounded-lg border cursor-pointer ${t.pillIdle} hover:text-rose-500`}
+                      >
+                        <Icon name="trash" className="w-4 h-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Legend */}
+                  <div className={`px-4 py-2 border-b ${themeKey === 'light' ? 'border-slate-100' : 'border-white/10'} flex flex-wrap items-center justify-between gap-2 text-[11px]`}>
+                    <div className="flex items-center gap-3">
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-500">
+                        <span className="w-2.5 h-2.5 rounded-sm bg-emerald-400 inline-block"></span>
+                        Confirmed
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-amber-500">
+                        <span className="w-2.5 h-2.5 rounded-sm bg-amber-400 inline-block"></span>
+                        Unclear / Vague
+                      </span>
+                    </div>
+                    <span className={t.muted}>{rawText.length} chars</span>
+                  </div>
+
+                  <div className="p-4">
+                    {showEditRaw ? (
+                      <div className="space-y-3">
+                        <textarea
+                          value={rawText}
+                          onChange={(e) => applyTextAnalysis(e.target.value, false)}
+                          rows={11}
+                          placeholder="Paste any raw WhatsApp message, Slack thread, or client email here..."
+                          className={`w-full rounded-xl border p-3 text-sm leading-relaxed focus:outline-none focus:ring-2 ${t.input}`}
+                        />
+                        <div className="flex items-center justify-between">
+                          <span className={`text-[11px] ${t.muted}`}>Updates live as you type.</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowEditRaw(false);
+                              triggerToast('Switched to interactive highlights.');
+                            }}
+                            className={`pop-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${t.pillActive}`}
+                          >
+                            <Icon name="sparkles" className="w-3.5 h-3.5" />
+                            <span>Inspect Highlights</span>
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="space-y-3">
+                        <div className={`min-h-[240px] max-h-[420px] overflow-y-auto rounded-xl p-4 text-sm leading-7 whitespace-pre-wrap ${t.cardInner} ${t.text}`}>
+                          {renderHighlightedText()}
+                        </div>
+                        {/* Fixed-Height Citation Inspector (Zero Layout Shift / Zero Flicker) */}
+                        <div className={`min-h-[46px] flex items-center px-3 py-2 rounded-xl border text-xs transition-colors ${
+                          activeBadgeInfo
+                            ? activeBadgeInfo.status === 'confirmed'
+                              ? t.badgeConfirmed
+                              : t.badgeUnclear
+                            : `${t.cardSubtle} ${t.muted}`
+                        }`}>
+                          {activeBadgeInfo ? (
+                            <span>
+                              <strong className="uppercase text-[10px] mr-1.5">{activeBadgeInfo.status}:</strong>
+                              {activeBadgeInfo.summary}
+                            </span>
+                          ) : (
+                            <span>Hover or click any highlighted phrase above to inspect its citation.</span>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className={`px-4 py-2.5 border-t ${themeKey === 'light' ? 'border-slate-200' : 'border-white/10'} text-[11px] flex items-center justify-between ${t.muted}`}>
+                    <span><strong>Zero-Assumption Rule:</strong> Only verbatim quotes are cited.</span>
+                    <button
+                      type="button"
+                      onClick={() => applyTextAnalysis(rawText)}
+                      className="pop-btn inline-flex items-center gap-1 text-blue-500 hover:text-blue-400 font-semibold cursor-pointer"
+                    >
+                      <Icon name="reset" className="w-3.5 h-3.5" />
+                      <span>Re-run</span>
+                    </button>
+                  </div>
+                </section>
+
+                {/* RIGHT PANEL: 4-TAB WORKSPACE */}
+                <section className={`lg:col-span-7 flex flex-col rounded-2xl overflow-hidden ${t.card}`}>
+                  <div className={`no-print px-3 pt-2.5 flex items-center gap-1 overflow-x-auto ${t.tabBar}`}>
+                    {[
+                      { id: 'audit', label: '1. Scope Audit', count: analysis.items.length },
+                      { id: 'brief', label: '2. Editable Brief', count: Object.values(editedBrief).filter((f) => !f.confirmed).length + ' TBC' },
+                      { id: 'checklist', label: '3. Checklist', count: `${checklist.filter((c) => c.checked).length}/${checklist.length}` },
+                      { id: 'questions', label: '4. Client Questions', count: questions.filter((q) => q.included).length },
+                    ].map((tab) => {
+                      const active = activeTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setActiveTab(tab.id)}
+                          className={`px-3.5 py-2.5 rounded-t-xl text-xs font-semibold whitespace-nowrap border-b-2 transition flex items-center gap-2 cursor-pointer ${
+                            active ? t.tabActive : t.tabIdle
+                          }`}
+                        >
+                          <span>{tab.label}</span>
+                          <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-bold ${active ? 'bg-blue-500/20 text-blue-400' : 'bg-slate-500/20'}`}>
+                            {tab.count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* TAB 1: SCOPE AUDIT */}
+                  {activeTab === 'audit' && (
+                    <div className="p-4 sm:p-5 space-y-4 page-enter">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-500/20">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {[
+                            { id: 'all', label: `All (${analysis.items.length})` },
+                            { id: 'confirmed', label: `Confirmed (${analysis.counts.confirmed})` },
+                            { id: 'unclear', label: `Unclear (${analysis.counts.unclear})` },
+                            { id: 'missing', label: `Missing (${analysis.counts.missing})` },
+                          ].map((f) => (
+                            <button
+                              key={f.id}
+                              type="button"
+                              onClick={() => setAuditFilter(f.id)}
+                              className={`pop-btn px-2.5 py-1 rounded-lg text-xs font-semibold border cursor-pointer ${
+                                auditFilter === f.id ? t.pillActive : t.pillIdle
+                              }`}
+                            >
+                              {f.label}
+                            </button>
+                          ))}
+                        </div>
+
+                        <select
+                          value={dimFilter}
+                          onChange={(e) => setDimFilter(e.target.value)}
+                          className={`text-xs rounded-lg border px-2.5 py-1.5 font-medium focus:outline-none focus:ring-2 ${t.input}`}
+                        >
+                          <option value="all" className="bg-white text-slate-900">All Dimensions</option>
+                          {DIMENSIONS.map((d) => (
+                            <option key={d.id} value={d.id} className="bg-white text-slate-900">{d.label}</option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {filteredAuditItems.length === 0 ? (
+                        <div className={`text-center py-10 text-sm ${t.muted}`}>No audit items match this filter.</div>
+                      ) : (
+                        <div className="space-y-2.5">
+                          {filteredAuditItems.map((item) => {
+                            const dimLabel = DIMENSIONS.find((d) => d.id === item.dim)?.label || item.dim;
+                            const isActive = activeItemId === item.id;
+                            const badgeCls = item.status === 'confirmed' ? t.badgeConfirmed : item.status === 'unclear' ? t.badgeUnclear : t.badgeMissing;
+                            return (
+                              <div
+                                key={item.id}
+                                ref={(el) => (cardRefs.current[item.id] = el)}
+                                className={`pop-card rounded-xl border p-3.5 ${t.cardSubtle} ${
+                                  isActive ? 'ring-2 ring-blue-500 border-blue-500' : ''
+                                }`}
+                              >
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border uppercase ${badgeCls}`}>
+                                      <Icon name={item.status === 'confirmed' ? 'check' : item.status === 'unclear' ? 'alert' : 'xcircle'} className="w-3 h-3" />
+                                      {item.status}
+                                    </span>
+                                    <span className={`text-[11px] font-semibold uppercase tracking-wide ${t.muted}`}>
+                                      {dimLabel}
+                                    </span>
+                                  </div>
+
+                                  {item.quote ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => focusItem(item.id)}
+                                      className={`pop-btn text-[11px] font-mono px-2 py-0.5 rounded border cursor-pointer ${t.pillIdle}`}
+                                    >
+                                      Cited: &ldquo;{item.quote}&rdquo;
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      onClick={() => resolveMissingInBrief(item)}
+                                      className="pop-btn text-[11px] font-semibold text-blue-500 hover:underline cursor-pointer"
+                                    >
+                                      Fill in Brief &rarr;
+                                    </button>
+                                  )}
+                                </div>
+                                <h3 className={`text-sm font-bold mt-1.5 ${t.heading}`}>{item.title}</h3>
+                                <p className={`text-xs mt-0.5 leading-relaxed ${t.muted}`}>{item.summary}</p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* TAB 2: EDITABLE BRIEF */}
+                  {activeTab === 'brief' && (
+                    <div className="p-4 sm:p-5 space-y-4 page-enter">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-500/20">
+                        <div>
+                          <h3 className={`text-sm font-bold ${t.heading}`}>Evidence-Locked Project Brief</h3>
+                          <p className={`text-xs ${t.muted}`}>Unresolved fields stay marked <strong>To be confirmed</strong> until edited.</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditedBrief(analysis.brief);
+                              triggerToast('Brief reset to extracted facts.');
+                            }}
+                            className={`pop-btn px-2.5 py-1.5 rounded-lg text-xs font-medium border cursor-pointer ${t.pillIdle}`}
+                          >
+                            Reset
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setActivePage('compose')}
+                            className={`pop-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${t.pillActive}`}
+                          >
+                            <Icon name="external" className="w-3.5 h-3.5" />
+                            <span>Export Studio</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-3">
+                        {Object.entries(editedBrief).map(([key, field]) => {
+                          const isTbc = !field.confirmed || field.value.trim().toLowerCase() === 'to be confirmed';
+                          return (
+                            <div key={key} className={`pop-card rounded-xl border p-3 ${t.cardSubtle}`}>
+                              <div className="flex items-center justify-between gap-2 mb-1.5">
+                                <label className={`text-xs font-bold uppercase tracking-wide ${t.heading}`}>{field.label}</label>
+                                <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full border ${isTbc ? t.badgeUnclear : t.badgeConfirmed}`}>
+                                  {isTbc ? 'To be confirmed' : field.manuallyEdited ? 'Confirmed (Edited)' : 'Confirmed (Cited)'}
+                                </span>
+                              </div>
+                              <input
+                                type="text"
+                                value={field.value}
+                                onChange={(e) => updateBriefField(key, e.target.value)}
+                                className={`w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${t.input} ${isTbc ? 'italic' : 'font-medium'}`}
+                              />
+                              {field.quotes && field.quotes.length > 0 && (
+                                <div className={`mt-1.5 text-[11px] font-mono ${t.muted}`}>
+                                  Source quote: &ldquo;{field.quotes.join('", "')}&rdquo;
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB 3: CHECKLIST */}
+                  {activeTab === 'checklist' && (
+                    <div className="p-4 sm:p-5 space-y-5 page-enter">
+                      <div className="pb-3 border-b border-slate-500/20">
+                        <h3 className={`text-sm font-bold ${t.heading}`}>Deliverables &amp; Confirmation Checklist</h3>
+                        <p className={`text-xs ${t.muted}`}>Check blocked items once the client confirms them to promote to Confirmed Deliverables.</p>
+                      </div>
+
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (!newTaskText.trim()) return;
+                          setChecklist((prev) => [
+                            ...prev,
+                            {
+                              id: `chk-${Date.now()}`,
+                              text: newTaskText.trim(),
+                              quote: null,
+                              category: newTaskCategory,
+                              checked: false,
+                              blocker: newTaskCategory === 'blocked' ? 'Added as pending confirmation' : null,
+                            },
+                          ]);
+                          setNewTaskText('');
+                          triggerToast('Checklist item added.');
+                        }}
+                        className={`flex flex-col sm:flex-row gap-2 p-3 rounded-xl border ${t.cardInner}`}
+                      >
+                        <input
+                          type="text"
+                          value={newTaskText}
+                          onChange={(e) => setNewTaskText(e.target.value)}
+                          placeholder="Add a deliverable or scoping task..."
+                          className={`flex-1 rounded-lg border px-3 py-1.5 text-sm focus:outline-none focus:ring-2 ${t.input}`}
+                        />
+                        <select
+                          value={newTaskCategory}
+                          onChange={(e) => setNewTaskCategory(e.target.value)}
+                          className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold ${t.input}`}
+                        >
+                          <option value="confirmed" className="bg-white text-slate-900">Confirmed Deliverable</option>
+                          <option value="blocked" className="bg-white text-slate-900">Blocked / Pending</option>
+                        </select>
+                        <button type="submit" className={`pop-btn inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${t.pillActive}`}>
+                          <Icon name="plus" className="w-4 h-4" />
+                          <span>Add</span>
+                        </button>
+                      </form>
+
+                      <div>
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-emerald-500 mb-2">
+                          Confirmed Deliverables ({checklist.filter((c) => c.category === 'confirmed').length})
+                        </h4>
+                        <div className="space-y-2">
+                          {checklist.filter((c) => c.category === 'confirmed').map((item) => (
+                            <div key={item.id} className={`pop-card flex items-start gap-2.5 p-2.5 rounded-xl border ${t.cardSubtle}`}>
+                              <input
+                                type="checkbox"
+                                checked={item.checked}
+                                onChange={() => setChecklist((prev) => prev.map((c) => (c.id === item.id ? { ...c, checked: !c.checked } : c)))}
+                                className="mt-1 w-4 h-4 rounded cursor-pointer"
+                              />
+                              <div className="flex-1 min-w-0">
+                                <input
+                                  type="text"
+                                  value={item.text}
+                                  onChange={(e) => setChecklist((prev) => prev.map((c) => (c.id === item.id ? { ...c, text: e.target.value } : c)))}
+                                  className={`w-full text-sm bg-transparent focus:outline-none rounded px-1 ${item.checked ? 'line-through opacity-50' : `${t.heading} font-medium`}`}
+                                />
+                                {item.quote && <div className={`text-[11px] font-mono px-1 ${t.muted}`}>Cited: &ldquo;{item.quote}&rdquo;</div>}
+                              </div>
+                              <button type="button" onClick={() => setChecklist((prev) => prev.filter((c) => c.id !== item.id))} className="text-slate-400 hover:text-rose-500 p-1 cursor-pointer">
+                                <Icon name="trash" className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div>
+                        <h4 className="text-xs font-bold uppercase tracking-wider text-rose-500 mb-2">
+                          Blocked / Pending Confirmation ({checklist.filter((c) => c.category === 'blocked').length})
+                        </h4>
+                        <div className="space-y-2">
+                          {checklist.filter((c) => c.category === 'blocked').map((item) => (
+                            <div key={item.id} className={`pop-card flex items-start gap-2.5 p-2.5 rounded-xl border ${t.badgeMissing}`}>
+                              <input
+                                type="checkbox"
+                                checked={item.checked}
+                                onChange={() =>
+                                  setChecklist((prev) =>
+                                    prev.map((c) => (c.id === item.id ? { ...c, checked: !c.checked, category: !c.checked ? 'confirmed' : 'blocked' } : c))
+                                  )
+                                }
+                                className="mt-1 w-4 h-4 rounded cursor-pointer"
+                              />
+                              <div className="flex-1 min-w-0">
+                                <input
+                                  type="text"
+                                  value={item.text}
+                                  onChange={(e) => setChecklist((prev) => prev.map((c) => (c.id === item.id ? { ...c, text: e.target.value } : c)))}
+                                  className="w-full text-sm font-medium bg-transparent focus:outline-none rounded px-1"
+                                />
+                                {item.blocker && <div className="text-[11px] opacity-80 px-1 mt-0.5">{item.blocker}</div>}
+                              </div>
+                              <button type="button" onClick={() => setChecklist((prev) => prev.filter((c) => c.id !== item.id))} className="opacity-70 hover:opacity-100 p-1 cursor-pointer">
+                                <Icon name="trash" className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB 4: CLIENT QUESTIONS */}
+                  {activeTab === 'questions' && (
+                    <div className="p-4 sm:p-5 space-y-4 page-enter">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-500/20">
+                        <div>
+                          <h3 className={`text-sm font-bold ${t.heading}`}>Prioritized Client Questionnaire &amp; Auto-Reply</h3>
+                          <p className={`text-xs ${t.muted}`}>Auto-switches to confirmation when scope is clear, or clarifying questions when gaps exist.</p>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <div className={`inline-flex rounded-lg border p-0.5 text-xs ${t.cardInner}`}>
+                            <button
+                              type="button"
+                              onClick={() => setMessageTone('whatsapp')}
+                              className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer ${messageTone === 'whatsapp' ? t.pillActive : t.muted}`}
+                            >
+                              WhatsApp
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setMessageTone('email')}
+                              className={`px-2.5 py-1 rounded-md font-semibold cursor-pointer ${messageTone === 'email' ? t.pillActive : t.muted}`}
+                            >
+                              Email
+                            </button>
+                          </div>
+                          <div className={`inline-flex rounded-lg border p-0.5 text-xs ${t.cardInner}`}>
+                            {[
+                              { id: 'auto', label: 'Auto' },
+                              { id: 'confirm', label: 'Confirm' },
+                              { id: 'clarify', label: 'Clarify' },
+                            ].map((rm) => (
+                              <button
+                                key={rm.id}
+                                type="button"
+                                onClick={() => setReplyMode(rm.id)}
+                                className={`px-2 py-1 rounded-md font-semibold cursor-pointer ${replyMode === rm.id ? t.pillActive : t.muted}`}
+                              >
+                                {rm.label}
+                              </button>
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => copyToClipboard(buildClientReply(messageTone), useConfirmationReply ? 'Confirmation Message' : 'Client Questions')}
+                            className={`pop-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${t.pillActive}`}
+                          >
+                            <Icon name="copy" className="w-3.5 h-3.5" />
+                            <span>Copy</span>
+                          </button>
+                          <a
+                            href={getWhatsAppUrl()}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="pop-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white"
+                          >
+                            <Icon name="external" className="w-3.5 h-3.5" />
+                            <span>WhatsApp</span>
+                          </a>
+                          <a
+                            href={getMailtoUrl()}
+                            className="pop-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white"
+                          >
+                            <Icon name="send" className="w-3.5 h-3.5" />
+                            <span>Email</span>
+                          </a>
+                        </div>
+                      </div>
+
+                      {useConfirmationReply && (
+                        <div className={`rounded-xl border p-3.5 space-y-2 ${t.cardSubtle} border-emerald-500/35`}>
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-500">
+                              <Icon name="check" className="w-4 h-4" />
+                              Scope Looks Clear — Auto-Generated Confirmation &amp; Kickoff Message Ready
+                            </span>
+                            <span className={`text-[11px] font-medium ${t.muted}`}>
+                              Clarity {analysis.clarityScore}%
+                            </span>
+                          </div>
+                          <pre className={`rounded-lg border p-3 text-xs font-sans whitespace-pre-wrap leading-relaxed max-h-48 overflow-y-auto ${t.cardInner} ${t.text}`}>
+                            {buildClientReply(messageTone)}
+                          </pre>
+                        </div>
+                      )}
+
+                      <div className="space-y-2.5">
+                        {questions.map((q) => {
+                          const pStyle = q.priority === 'P1' ? t.badgeMissing : q.priority === 'P2' ? t.badgeUnclear : t.pillIdle;
+                          return (
+                            <div key={q.id} className={`pop-card flex items-start gap-3 p-3 rounded-xl border ${t.cardSubtle} ${!q.included ? 'opacity-50' : ''}`}>
+                              <input
+                                type="checkbox"
+                                checked={q.included}
+                                onChange={() => setQuestions((prev) => prev.map((it) => (it.id === q.id ? { ...it, included: !it.included } : it)))}
+                                className="mt-1.5 w-4 h-4 rounded cursor-pointer"
+                              />
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${pStyle}`}>
+                                    {q.priority === 'P1' ? 'P1 BLOCKER' : q.priority === 'P2' ? 'P2 HIGH' : 'P3 NICE-TO-HAVE'}
+                                  </span>
+                                  <span className={`text-[11px] ${t.muted}`}>{q.sourceRef}</span>
+                                </div>
+                                <textarea
+                                  rows={2}
+                                  value={q.text}
+                                  onChange={(e) => setQuestions((prev) => prev.map((it) => (it.id === q.id ? { ...it, text: e.target.value } : it)))}
+                                  className={`w-full text-sm border rounded-lg px-2.5 py-1.5 focus:outline-none focus:ring-2 ${t.input}`}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (!newQuestionText.trim()) return;
+                          setQuestions((prev) => [
+                            ...prev,
+                            { id: `q-${Date.now()}`, priority: newQuestionPriority, dim: 'custom', text: newQuestionText.trim(), sourceRef: 'Custom builder question', included: true },
+                          ]);
+                          setNewQuestionText('');
+                          triggerToast('Question added.');
+                        }}
+                        className={`flex flex-col sm:flex-row gap-2 p-3 rounded-xl border ${t.cardInner}`}
+                      >
+                        <select
+                          value={newQuestionPriority}
+                          onChange={(e) => setNewQuestionPriority(e.target.value)}
+                          className={`rounded-lg border px-2.5 py-1.5 text-xs font-bold ${t.input}`}
+                        >
+                          <option value="P1" className="bg-white text-slate-900">P1 Blocker</option>
+                          <option value="P2" className="bg-white text-slate-900">P2 High</option>
+                          <option value="P3" className="bg-white text-slate-900">P3 Nice-to-have</option>
+                        </select>
+                        <input
+                          type="text"
+                          value={newQuestionText}
+                          onChange={(e) => setNewQuestionText(e.target.value)}
+                          placeholder="Add another clarifying question..."
+                          className={`flex-1 rounded-lg border px-3 py-1.5 text-sm focus:outline-none focus:ring-2 ${t.input}`}
+                        />
+                        <button type="submit" className={`pop-btn inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer ${t.pillActive}`}>
+                          <Icon name="plus" className="w-4 h-4" />
+                          <span>Add</span>
+                        </button>
+                      </form>
+                    </div>
+                  )}
+                </section>
+              </main>
+            </div>
+          )}
+
+          {/* =============================================================== */}
+          {/* PAGE 2: EMAIL & EXPORT STUDIO (Direct Mail Redirect + Reports)   */}
+          {/* =============================================================== */}
+          {activePage === 'compose' && (
+            <main className="relative z-10 flex-1 max-w-[1280px] w-full mx-auto px-4 sm:px-6 py-6 grid grid-cols-1 lg:grid-cols-12 gap-6 page-enter">
+              {/* Direct Email & WhatsApp Composer Card */}
+              <section className={`pop-card lg:col-span-6 rounded-2xl p-5 sm:p-6 space-y-4 ${t.card}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-500/20">
+                  <div className="flex items-center gap-2.5">
+                    <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${composeChannel === 'whatsapp' ? 'bg-emerald-600/20 text-emerald-500' : 'bg-blue-600/20 text-blue-500'}`}>
+                      <Icon name={composeChannel === 'whatsapp' ? 'send' : 'mail'} className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h2 className={`text-base font-bold ${t.heading}`}>
+                        {composeChannel === 'whatsapp' ? 'Direct WhatsApp Composer' : 'Direct Email Composer'}
+                      </h2>
+                      <p className={`text-xs ${t.muted}`}>
+                        {useConfirmationReply
+                          ? 'Scope is clear — auto-generated confirmation & kickoff reply.'
+                          : 'Pre-fills confirmed scope & P1/P2/P3 questions directly.'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className={`inline-flex rounded-xl border p-1 text-xs ${t.cardInner}`}>
+                    <button
+                      type="button"
+                      onClick={() => setComposeChannel('email')}
+                      className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer ${composeChannel === 'email' ? t.pillActive : t.muted}`}
+                    >
+                      Email
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setComposeChannel('whatsapp')}
+                      className={`px-3 py-1.5 rounded-lg font-bold cursor-pointer ${composeChannel === 'whatsapp' ? 'bg-emerald-600 text-white shadow' : t.muted}`}
+                    >
+                      WhatsApp
+                    </button>
+                  </div>
+                </div>
+
+                {/* Reply Mode Selector */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className={`text-xs font-bold uppercase tracking-wide ${t.muted}`}>Reply Type</span>
+                  <div className={`inline-flex rounded-xl border p-1 text-xs ${t.cardInner}`}>
+                    {[
+                      { id: 'auto', label: `Auto (${analysis.clarityScore >= 70 ? 'Confirm' : 'Clarify'})` },
+                      { id: 'confirm', label: 'Confirm & Kickoff' },
+                      { id: 'clarify', label: 'Clarify Questions' },
+                    ].map((rm) => (
+                      <button
+                        key={rm.id}
+                        type="button"
+                        onClick={() => setReplyMode(rm.id)}
+                        className={`px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${replyMode === rm.id ? t.pillActive : t.muted}`}
+                      >
+                        {rm.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {useConfirmationReply && (
+                  <div className={`rounded-xl border px-3.5 py-2.5 text-xs flex items-center gap-2 ${t.cardSubtle} border-emerald-500/35 text-emerald-500 font-semibold`}>
+                    <Icon name="check" className="w-4 h-4 shrink-0" />
+                    <span>All key details received — ready to send confirmation &amp; begin work.</span>
+                  </div>
+                )}
+
+                <div className="space-y-3">
+                  {composeChannel === 'email' ? (
+                    <>
+                      <div>
+                        <label className={`block text-xs font-bold uppercase tracking-wide mb-1 ${t.muted}`}>Client Email Address (Optional)</label>
+                        <input
+                          type="email"
+                          value={clientEmail}
+                          onChange={(e) => setClientEmail(e.target.value)}
+                          placeholder="client@company.com"
+                          className={`w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${t.input}`}
+                        />
+                      </div>
+                      <div>
+                        <label className={`block text-xs font-bold uppercase tracking-wide mb-1 ${t.muted}`}>Email Subject</label>
+                        <input
+                          type="text"
+                          value={emailSubject}
+                          onChange={(e) => setEmailSubject(e.target.value)}
+                          className={`w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${t.input}`}
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <div>
+                      <label className={`block text-xs font-bold uppercase tracking-wide mb-1 ${t.muted}`}>Client WhatsApp Number (Optional, with country code)</label>
+                      <input
+                        type="tel"
+                        value={clientPhone}
+                        onChange={(e) => setClientPhone(e.target.value)}
+                        placeholder="+91 98765 43210 (leave blank to pick chat in WhatsApp)"
+                        className={`w-full rounded-xl border px-3 py-2 text-sm focus:outline-none focus:ring-2 ${t.input}`}
+                      />
+                    </div>
+                  )}
+
+                  <div>
+                    <label className={`block text-xs font-bold uppercase tracking-wide mb-1 ${t.muted}`}>
+                      {composeChannel === 'whatsapp' ? 'Live WhatsApp Message Preview' : 'Live Outgoing Email Body'}
+                    </label>
+                    <pre className={`rounded-xl border p-3.5 text-xs font-sans whitespace-pre-wrap leading-relaxed max-h-64 overflow-y-auto ${t.cardInner} ${t.text}`}>
+                      {buildClientReply(composeChannel)}
+                    </pre>
+                  </div>
+                </div>
+
+                {composeChannel === 'email' ? (
+                  <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                    <a
+                      href={getMailtoUrl()}
+                      className="pop-btn inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white shadow-md shadow-blue-600/25"
+                    >
+                      <Icon name="send" className="w-4 h-4" />
+                      <span>Open Default Mail App</span>
+                    </a>
+                    <a
+                      href={getGmailUrl()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={`pop-btn inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold border ${t.pillIdle}`}
+                    >
+                      <Icon name="external" className="w-4 h-4 text-rose-500" />
+                      <span>Open in Gmail Web</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => copyToClipboard(buildClientReply('email'), 'Email Message')}
+                      className={`pop-btn inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold border cursor-pointer ${t.pillIdle}`}
+                    >
+                      <Icon name="copy" className="w-4 h-4" />
+                      <span>Copy Email</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                    <a
+                      href={getWhatsAppUrl()}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="pop-btn inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white shadow-md shadow-emerald-600/25"
+                    >
+                      <Icon name="external" className="w-4 h-4" />
+                      <span>Send via WhatsApp</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => copyToClipboard(buildClientReply('whatsapp'), 'WhatsApp Message')}
+                      className={`pop-btn inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold border cursor-pointer ${t.pillIdle}`}
+                    >
+                      <Icon name="copy" className="w-4 h-4" />
+                      <span>Copy WhatsApp Message</span>
+                    </button>
+                  </div>
+                )}
+              </section>
+
+              {/* Brief Report & Downloads Card */}
+              <section className={`pop-card lg:col-span-6 rounded-2xl p-5 sm:p-6 space-y-4 ${t.card}`}>
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-slate-500/20">
+                  <div>
+                    <h2 className={`text-base font-bold ${t.heading}`}>Exportable Scope Brief Report</h2>
+                    <p className={`text-xs ${t.muted}`}>Copy Markdown, choose what to download, or print a clean PDF.</p>
+                  </div>
+                </div>
+
+                <pre className={`rounded-xl border p-4 text-xs font-mono whitespace-pre-wrap leading-relaxed max-h-80 overflow-y-auto ${t.cardInner} ${t.text}`}>
+                  {buildMarkdownBrief()}
+                </pre>
+
+                <div className="flex flex-wrap items-center gap-2.5 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => copyToClipboard(buildMarkdownBrief(), 'Markdown Scope Brief')}
+                    className={`pop-btn inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold cursor-pointer ${t.pillActive}`}
+                  >
+                    <Icon name="copy" className="w-4 h-4" />
+                    <span>Copy Markdown Brief</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowDownloadModal(true)}
+                    className="pop-btn inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 text-white shadow-md shadow-indigo-600/25 cursor-pointer"
+                  >
+                    <Icon name="download" className="w-4 h-4" />
+                    <span>Download...</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => window.print()}
+                    className={`pop-btn inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs font-bold border cursor-pointer ${t.pillIdle}`}
+                  >
+                    <Icon name="printer" className="w-4 h-4" />
+                    <span>Print / Save PDF</span>
+                  </button>
+                </div>
+              </section>
+            </main>
+          )}
+
+          {/* =============================================================== */}
+          {/* PAGE 3: HOW IT WORKS & TEAM QUANTUMx                             */}
+          {/* =============================================================== */}
+          {activePage === 'about' && (
+            <main className="relative z-10 flex-1 max-w-[1200px] w-full mx-auto px-4 sm:px-6 py-6 space-y-6 page-enter">
+              <section className={`rounded-2xl p-6 ${t.card}`}>
+                <h2 className={`text-lg font-extrabold mb-1 ${t.heading}`}>How BriefReady Prevents Silent Assumptions</h2>
+                <p className={`text-xs mb-5 ${t.muted}`}>
+                  Built for CodeAstra India 2026 Round 2 — enforcing strict verbatim citation grounding before work begins.
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div className={`pop-card rounded-xl p-4 border ${t.badgeConfirmed}`}>
+                    <h3 className="font-bold text-sm mb-1.5">1. Verbatim Slice Grounding</h3>
+                    <p className="text-xs leading-relaxed opacity-90">
+                      Every <strong>Confirmed</strong> or <strong>Unclear</strong> point stores exact <code>[start, end]</code> character offsets and uses <code>rawText.slice(start, end)</code>. No feature, page count, or deadline can be marked Confirmed unless it appears verbatim in the request.
+                    </p>
+                  </div>
+                  <div className={`pop-card rounded-xl p-4 border ${t.badgeUnclear}`}>
+                    <h3 className="font-bold text-sm mb-1.5">2. Vague-Word &amp; TBC Guardrail</h3>
+                    <p className="text-xs leading-relaxed opacity-90">
+                      Words like <em>&ldquo;modern&rdquo;</em>, <em>&ldquo;simple&rdquo;</em>, <em>&ldquo;quickly&rdquo;</em>, and <em>&ldquo;ASAP&rdquo;</em> are flagged as <strong>Unclear</strong>, and unsettled brief fields stay locked as <strong>To be confirmed</strong> instead of inventing fake specs.
+                    </p>
+                  </div>
+                  <div className={`pop-card rounded-xl p-4 border ${t.cardInner}`}>
+                    <h3 className={`font-bold text-sm mb-1.5 ${t.heading}`}>3. Zero-Backend Reliability</h3>
+                    <p className={`text-xs leading-relaxed ${t.muted}`}>
+                      100% browser-side deterministic NLP/regex extraction + <code>localStorage</code> persistence means zero API downtime, instant speed during live judging, and full client data privacy.
+                    </p>
+                  </div>
+                </div>
+              </section>
+
+              <section className={`rounded-2xl p-6 ${t.card}`}>
+                <h2 className={`text-lg font-extrabold mb-4 ${t.heading}`}>Team QUANTUMx — CodeAstra India 2026</h2>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  {[
+                    { name: 'Vijay Aditya BC', role: 'Team Leader • Architecture & Grounding', email: 'vijayaditya187@gmail.com', desc: 'Overall product architecture, verbatim quote-verification logic, Scope Clarity scoring model, and deployment.' },
+                    { name: 'J Hithaish Gowda', role: 'Frontend & UI/UX Engineering', email: 'hithaishgowdaj@gmail.com', desc: 'Split-pane workspace, Abstract/Light/Dark themes, cursor spotlight & pop motion effects, inline brief editor, and export studio.' },
+                    { name: 'Chris Ronak disilva', role: 'NLP Extraction, Rules & QA', email: 'dsilvachris2006@gmail.com', desc: 'Rule-based regex extraction engine, 27-term vague buzzword lexicon, P1/P2/P3 question deduplication, presets, and end-to-end QA.' },
+                  ].map((m) => (
+                    <div key={m.name} className={`pop-card rounded-xl p-4 border ${t.cardSubtle}`}>
+                      <div className={`font-bold text-sm ${t.heading}`}>{m.name}</div>
+                      <div className="text-xs font-semibold text-blue-500 mt-0.5">{m.role}</div>
+                      <p className={`text-xs mt-2 leading-relaxed ${t.muted}`}>{m.desc}</p>
+                      <a
+                        href={`mailto:${m.email}?subject=BriefReady%20—%20CodeAstra%20India%202026`}
+                        className="pop-btn inline-flex items-center gap-1 text-[11px] font-semibold text-cyan-500 hover:underline mt-3"
+                      >
+                        <Icon name="mail" className="w-3.5 h-3.5" />
+                        <span>{m.email}</span>
+                      </a>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </main>
+          )}
+
+          {/* PRINT-ONLY CLEAN SCOPE REPORT */}
+          <div className="hidden print-only p-6 text-slate-900">
+            <h1 className="text-2xl font-bold mb-1">BriefReady — Project Scope &amp; Clarity Report</h1>
+            <p className="text-xs text-slate-500 mb-4">Generated by BriefReady (Team QUANTUMx) &bull; Scope Clarity Score: {analysis.clarityScore}%</p>
+            <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed">{buildMarkdownBrief()}</pre>
+          </div>
+
+          {/* FOOTER */}
+          <footer className={`no-print relative z-10 py-3 px-6 text-xs ${t.footer}`}>
+            <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+              <span>
+                <strong>BriefReady</strong> &mdash; Team <strong>QUANTUMx</strong> (Vijay Aditya BC, J Hithaish Gowda, Chris Ronak disilva)
+              </span>
+              <span>Theme: <strong className="capitalize">{themeKey}</strong> &bull; 100% Client-Side &bull; Evidence-Locked</span>
+            </div>
+          </footer>
+
+          {/* 2-OPTION DOWNLOAD MODAL */}
+          {showDownloadModal && (
+            <div
+              className="no-print fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-sm flex items-center justify-center p-4"
+              onClick={() => setShowDownloadModal(false)}
+            >
+              <div
+                className={`w-full max-w-md rounded-2xl border p-6 space-y-4 shadow-2xl page-enter ${t.card}`}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className={`text-base font-bold ${t.heading}`}>Choose Download Format</h3>
+                    <p className={`text-xs mt-1 ${t.muted}`}>Pick whether to download only the client reply message or the full Markdown scope brief.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowDownloadModal(false)}
+                    className={`p-1.5 rounded-lg border cursor-pointer ${t.pillIdle}`}
+                    aria-label="Close download options"
+                  >
+                    <Icon name="close" className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      downloadFile(buildClientReply(composeChannel), 'BriefReady-Client-Message.txt', 'text/plain');
+                      setShowDownloadModal(false);
+                    }}
+                    className={`pop-card w-full text-left rounded-xl border p-4 flex items-start gap-3 cursor-pointer ${t.cardSubtle}`}
+                  >
+                    <div className="w-9 h-9 rounded-lg bg-emerald-500/15 text-emerald-500 flex items-center justify-center shrink-0">
+                      <Icon name="send" className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className={`text-sm font-bold ${t.heading}`}>Client Message Only (.txt)</div>
+                      <p className={`text-xs mt-0.5 ${t.muted}`}>Downloads just the generated {composeChannel === 'whatsapp' ? 'WhatsApp' : 'Email'} reply message.</p>
+                    </div>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      downloadFile(buildMarkdownBrief(), 'BriefReady-Scope-Report.md', 'text/markdown');
+                      setShowDownloadModal(false);
+                    }}
+                    className={`pop-card w-full text-left rounded-xl border p-4 flex items-start gap-3 cursor-pointer ${t.cardSubtle}`}
+                  >
+                    <div className="w-9 h-9 rounded-lg bg-blue-500/15 text-blue-500 flex items-center justify-center shrink-0">
+                      <Icon name="download" className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <div className={`text-sm font-bold ${t.heading}`}>Full Scope Brief Report (.md)</div>
+                      <p className={`text-xs mt-0.5 ${t.muted}`}>Downloads the complete Markdown report with scope matrix, citations, deliverables, and checklist.</p>
+                    </div>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TOAST */}
+          {toast && (
+            <div className="no-print fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-2.5 rounded-xl shadow-xl border border-slate-700 text-xs font-semibold flex items-center gap-2 page-enter">
+              <Icon name="check" className="w-4 h-4 text-emerald-400" />
+              <span>{toast}</span>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
